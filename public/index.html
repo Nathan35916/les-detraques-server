@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Les Détraqués</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: white;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0px 4px 20px rgba(255, 71, 87, 0.2);
+        }
+        h1 { color: #ff4757; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; }
+        .screen { display: none; }
+        .active { display: block; }
+        input, select, textarea {
+            width: 90%;
+            padding: 12px;
+            margin: 10px 0;
+            background-color: #2d2d2d;
+            border: 1px solid #444;
+            color: white;
+            border-radius: 6px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #ff4757;
+            color: white;
+            border: none;
+            padding: 14px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 6px;
+            width: 90%;
+            margin: 10px 0;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+        button:active { transform: scale(0.98); background-color: #ff6b81; }
+        button:disabled { background-color: #555; cursor: not-allowed; transform: none; }
+        
+        .player-list {
+            text-align: left;
+            background: #2d2d2d;
+            padding: 12px;
+            border-radius: 6px;
+            margin: 15px auto;
+            width: 90%;
+            max-height: 100px;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+        .wheel-box { margin: 20px auto; width: 260px; height: 260px; position: relative; }
+        canvas { width: 100%; height: 100%; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 15px rgba(0,0,0,0.5); }
+        .pointer {
+            position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0; border-left: 12px solid transparent;
+            border-right: 12px solid transparent; border-top: 24px solid #ff4757; z-index: 10;
+        }
+        
+        #result {
+            background-color: #2d2d2d; padding: 15px; border-radius: 6px;
+            margin: 20px auto; width: 90%; font-size: 17px; font-weight: bold; 
+            min-height: 60px; box-sizing: border-box; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; gap: 8px;
+            line-height: 1.4;
+        }
+
+        .idea-btn {
+            background-color: #2e3192;
+            font-size: 13px;
+            padding: 6px 12px;
+            width: auto;
+            margin: 5px 0 0 0;
+            border-radius: 4px;
+        }
+
+        .chat-box {
+            background: #2d2d2d; border-radius: 6px; padding: 12px;
+            width: 90%; margin: 20px auto; text-align: left; box-sizing: border-box;
+        }
+        .chat-messages { height: 110px; overflow-y: auto; border-bottom: 1px solid #444; margin-bottom: 10px; font-size: 14px; }
+        .chat-input-container { display: flex; }
+        .chat-input-container input { width: 75%; margin: 0; border-radius: 6px 0 0 6px; }
+        .chat-input-container button { width: 25%; margin: 0; border-radius: 0 6px 6px 0; padding: 10px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Les Détraqués</h1>
+
+    <div id="setup-screen" class="screen active">
+        <label for="game-type" style="font-weight: bold; color: #aaa;">Sélectionne le mode de jeu :</label>
+        <select id="game-type" onchange="checkCustomGameView()">
+            <option value="classic">1- Action ou Vérité (Le jeu choisit le type)</option>
+            <option value="action-forced">2- Action Forcée</option>
+            <option value="verite-forced">3- Vérité Forcée</option>
+            <option value="custom">4- Mode Personnalisé (Embrassade, Gifle...)</option>
+        </select>
+
+        <div id="custom-game-setup" style="display: none;">
+            <textarea id="custom-questions" rows="3" placeholder="Entre tes types de gages (1 par ligne)&#10;Exemple :&#10;Embrassade&#10;Gifle&#10;Pichenette"></textarea>
+        </div>
+
+        <input type="text" id="pseudo-input" placeholder="Ton Pseudo">
+        
+        <div style="display: flex; width: 90%; margin: 10px auto; gap: 5px;">
+            <input type="text" id="add-player-input" placeholder="Ajouter un joueur" style="width: 70%; margin: 0;">
+            <button onclick="addLocalPlayer()" style="width: 30%; margin: 0; padding: 10px; font-size: 14px;">Ajouter</button>
+        </div>
+        
+        <div class="player-list">
+            <strong style="color: #ff4757;">Joueurs inscrits :</strong>
+            <div id="players-container" style="margin-top: 5px; color: #ddd;">Aucun joueur</div>
+        </div>
+
+        <button onclick="launchGame('online')">Mode En Ligne</button>
+        <button style="background-color: #2e3192;" onclick="launchGame('local')">Mode Hors-Ligne</button>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <h3 id="current-mode-title" style="color: #ccc; margin-bottom: 5px; font-size: 16px;">Partie</h3>
+        <p id="active-players-display" style="font-size: 13px; color: #888; margin-top: 0;"></p>
+
+        <div class="wheel-box">
+            <div class="pointer"></div>
+            <canvas id="wheelCanvas" width="260" height="260"></canvas>
+        </div>
+
+        <button id="spin-button" onclick="triggerSpin()">Tourner la roue</button>
+        
+        <div id="result">Clique sur le bouton pour désigner les rôles !</div>
+
+        <div class="chat-box">
+            <div class="chat-messages" id="chat-messages"></div>
+            <div class="chat-input-container">
+                <input type="text" id="chat-input" placeholder="Propose ton gage ici...">
+                <button onclick="sendChatMessage()">Envoyer</button>
+            </div>
+        </div>
+
+        <button style="background-color: #444; margin-top: 10px; padding: 10px;" onclick="exitGame()">Quitter</button>
+    </div>
+</div>
+
+<script>
+    let currentPlayers = [];
+    let myPseudo = "";
+    let isOnlineMode = false;
+    let wsConnection;
+    let customPool = [];
+    
+    const dbActions = [
+        "Fais un massage de 30 secondes aux épaules du donneur.",
+        "Laisse ton donneur regarder la dernière photo de ta galerie.",
+        "Fais 15 pompes ou donne ton téléphone au donneur pendant 1 minute.",
+        "Imite un animal au choix jusqu'à ce que quelqu'un devine.",
+        "Parle avec un accent bizarre jusqu'au prochain tour.",
+        "Chante le refrain d'une chanson connue à haute voix.",
+        "Fais une déclaration d'amour très théâtrale au donneur."
+    ];
+
+    const dbVerites = [
+        "Quel est le plus grand mensonge que tu as dit récemment ?",
+        "Qui autour de cette table trouves-tu le plus stylé ?",
+        "Quelle est la chose la plus ridicule que tu as faite par amour ?",
+        "As-tu déjà fouillé en secret dans le téléphone de quelqu'un ?",
+        "Quel est ton pire défaut caché ?",
+        "Si tu devais être coincé sur une île avec un seul joueur ici, ce serait qui ?",
+        "Quelle a été ta plus grande honte en public ?"
+    ];
+
+    let currentVictim = "";
+    let currentGiver = "";
+    let lastGeneratedType = "";
+
+    function checkCustomGameView() {
+        const type = document.getElementById('game-type').value;
+        document.getElementById('custom-game-setup').style.display = (type === 'custom') ? 'block' : 'none';
+    }
+
+    function addLocalPlayer() {
+        const pInput = document.getElementById('add-player-input');
+        const pName = pInput.value.trim();
+        if(pName) {
+            if(!currentPlayers.includes(pName)){
+                currentPlayers.push(pName);
+            }
+            pInput.value = "";
+            updatePlayersListUI();
+        }
+    }
+
+    function updatePlayersListUI() {
+        const container = document.getElementById('players-container');
+        container.innerText = currentPlayers.length === 0 ? "Aucun joueur ajouté." : currentPlayers.join(', ');
+    }
+
+    function launchGame(mode) {
+        myPseudo = document.getElementById('pseudo-input').value.trim() || "Joueur1";
+        if(!currentPlayers.includes(myPseudo)) {
+            currentPlayers.unshift(myPseudo);
+        }
+
+        if (currentPlayers.length < 2) {
+            alert("Il faut au moins 2 joueurs !");
+            return;
+        }
+
+        const gameType = document.getElementById('game-type').value;
+        if (gameType === 'custom') {
+            const rawText = document.getElementById('custom-questions').value.trim();
+            customPool = rawText.split('\n').filter(l => l.trim() !== '');
+            if(customPool.length === 0) customPool = ["Défi libre"];
+        }
+
+        document.getElementById('active-players-display').innerText = "Table : " + currentPlayers.join(', ');
+        document.getElementById('current-mode-title').innerText = "Mode : " + document.getElementById('game-type').options[document.getElementById('game-type').selectedIndex].text;
+
+        drawWheelLayout(0);
+
+        if(mode === 'online') {
+            isOnlineMode = true;
+            setupWebsocket();
+        } else {
+            isOnlineMode = false;
+            openScreen('game-screen');
+            appendChatMessage("Système", "Partie démarrée. Donnez vos gages ou demandez une idée !");
+        }
+    }
+
+    function openScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function exitGame() {
+        if(wsConnection) wsConnection.close();
+        currentPlayers = [];
+        updatePlayersListUI();
+        document.getElementById("result").innerHTML = "Clique sur le bouton pour désigner les rôles !";
+        openScreen('setup-screen');
+    }
+
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function drawWheelLayout(currentAngle) {
+        const segmentsCount = currentPlayers.length;
+        if (segmentsCount === 0) return;
+        const arcSize = 2 * Math.PI / segmentsCount;
+        ctx.clearRect(0,0,260,260);
+
+        const colors = ["#ff4757", "#2e3192", "#ffa502", "#2ed573", "#1e90ff", "#9b59b6"];
+
+        for(let i=0; i<segmentsCount; i++) {
+            const angle = currentAngle + (i * arcSize);
+            ctx.fillStyle = colors[i % colors.length];
+            
+            ctx.beginPath();
+            ctx.moveTo(130, 130);
+            ctx.arc(130, 130, 125, angle, angle + arcSize);
+            ctx.lineTo(130, 130);
+            ctx.fill();
+
+            ctx.save();
+            ctx.fillStyle = "white";
+            ctx.font = "bold 13px Arial";
+            ctx.translate(130, 130);
+            ctx.rotate(angle + arcSize / 2);
+            ctx.textAlign = "right";
+            
+            let nameText = currentPlayers[i];
+            if(nameText.length > 9) nameText = nameText.substring(0,8) + ".";
+            
+            ctx.fillText(nameText, 110, 4);
+            ctx.restore();
+        }
+    }
+
+    function triggerSpin() {
+        if(isOnlineMode && wsConnection && wsConnection.readyState === WebSocket.OPEN) {
+            wsConnection.send(JSON.stringify({ type: 'spin_request', typeJeu: document.getElementById('game-type').value, customPool: customPool }));
+        } else {
+            animateLocalSpin();
+        }
+    }
+
+    function animateLocalSpin() {
+        document.getElementById("spin-button").disabled = true;
+        document.getElementById("result").innerHTML = "⚡ Tirage des rôles...";
+        let startAngle = 0;
+        let speed = Math.random() * 0.4 + 0.4;
+
+        const interval = setInterval(() => {
+            startAngle += speed;
+            speed *= 0.98;
+            drawWheelLayout(startAngle);
+
+            if(speed < 0.005) {
+                clearInterval(interval);
+                document.getElementById("spin-button").disabled = false;
+
+                const segmentsCount = currentPlayers.length;
+                const arcSize = 2 * Math.PI / segmentsCount;
+                let finalAngle = (1.5 * Math.PI - startAngle) % (2 * Math.PI);
+                if(finalAngle < 0) finalAngle += 2 * Math.PI;
+
+                const index = Math.floor(finalAngle / arcSize) % segmentsCount;
+                computeGameResult(index);
+            }
+        }, 20);
+    }
+
+    function computeGameResult(targetIndex) {
+        currentVictim = currentPlayers[targetIndex];
+        
+        let availableGivers = currentPlayers.filter(p => p !== currentVictim);
+        currentGiver = availableGivers[Math.floor(Math.random() * availableGivers.length)];
+
+        const gameType = document.getElementById('game-type').value;
+        const resultDiv = document.getElementById("result");
+
+        if(gameType === 'custom') {
+            const randomGage = customPool[Math.floor(Math.random() * customPool.length)];
+            resultDiv.innerHTML = `🎲 <strong>${currentGiver}</strong> doit faire un(e) [<strong>${randomGage}</strong>] à <strong>${currentVictim}</strong> !`;
+        } else {
+            if (gameType === 'action-forced') lastGeneratedType = 'ACTION';
+            else if (gameType === 'verite-forced') lastGeneratedType = 'VERITE';
+            else lastGeneratedType = Math.random() < 0.5 ? 'ACTION' : 'VERITE';
+
+            let badge = lastGeneratedType === 'ACTION' ? '🔥 [ACTION]' : '🤫 [VÉRITÉ]';
+            let color = lastGeneratedType === 'ACTION' ? '#ff4757' : '#1e90ff';
+            let actionText = lastGeneratedType === 'ACTION' ? 'inventer une action pour' : 'poser une question indiscrète à';
+
+            // CORRECTION ICI : Le donneur (currentGiver) et la victime (currentVictim) sont maintenant clairement nommés dans la consigne !
+            resultDiv.innerHTML = `
+                <div><span style="color: ${color}; font-weight: bold;">${badge}</span></div>
+                <div style="font-size: 16px; margin: 5px 0;">👉 <strong>${currentGiver}</strong> doit ${actionText} <strong>${currentVictim}</strong> !</div>
+                <button class="idea-btn" onclick="revealAutomaticGage()">Besoin d'une idée ? 🎲</button>
+                <div id="sub-gage-area" style="font-size:14px; color: #aaa; font-style: italic; margin-top: 5px;"></div>
+            `;
+        }
+
+        if(isOnlineMode) {
+            wsConnection.send(JSON.stringify({ type: 'sync_result', text: resultDiv.innerHTML }));
+        }
+    }
+
+    function revealAutomaticGage() {
+        let text = "";
+        if(lastGeneratedType === 'ACTION') {
+            text = dbActions[Math.floor(Math.random() * dbActions.length)];
+        } else {
+            text = dbVerites[Math.floor(Math.random() * dbVerites.length)];
+        }
+        document.getElementById("sub-gage-area").innerHTML = `💡 Idée proposée : "${text}"`;
+    }
+
+    function sendChatMessage() {
+        const input = document.getElementById('chat-input');
+        const msg = input.value.trim();
+        if(!msg) return;
+
+        if(isOnlineMode && wsConnection && wsConnection.readyState === WebSocket.OPEN) {
+            wsConnection.send(JSON.stringify({ type: 'chat', user: myPseudo, text: msg }));
+        } else {
+            appendChatMessage(myPseudo, msg);
+        }
+        input.value = "";
+    }
+
+    function appendChatMessage(user, text) {
+        const box = document.getElementById('chat-messages');
+        const el = document.createElement('div');
+        el.innerHTML = `<strong style='color:#ff4757;'>${user} :</strong> ${text}`;
+        box.appendChild(el);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function setupWebsocket() {
+        const socketUrl = window.location.origin.replace(/^http/, 'ws');
+        wsConnection = new WebSocket(socketUrl);
+
+        wsConnection.onopen = () => {
+            wsConnection.send(JSON.stringify({ type: 'join', name: myPseudo, playersList: currentPlayers }));
+            openScreen('game-screen');
+        };
+
+        wsConnection.onmessage = (e) => {
+            const message = JSON.parse(e.data);
+            if(message.type === 'chat') {
+                appendChatMessage(message.user, message.text);
+            } else if (message.type === 'force_spin') {
+                if(message.customPool) customPool = message.customPool;
+                animateLocalSpin();
+            } else if (message.type === 'display_result') {
+                document.getElementById("result").innerHTML = message.text;
+            }
+        };
+
+        wsConnection.onclose = () => {
+            alert("Déconnecté.");
+            openScreen('setup-screen');
+        };
+    }
+</script>
+</body>
+</html>
